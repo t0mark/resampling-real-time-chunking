@@ -11,6 +11,8 @@ from rs_rtc.policies.diffusion_unet import DiffusionUnet1D
 LOGGER = logging.getLogger("rs_rtc.policies")
 
 PUSHT_KEYPOINTS_REPO = "lerobot/diffusion_pusht_keypoints"
+# 기존 실험에 쓴 HF 스냅샷 (main 은 이후 lerobot 새 설정 형식·가중치로 바뀜)
+PUSHT_KEYPOINTS_REVISION = "58570fc39828d28efa5457aa297a52be27ac3a10"
 PUSHT_POLICY_NAME = "pusht"
 CHECKPOINT_UNET_PREFIX = "diffusion.unet."
 
@@ -84,13 +86,13 @@ def convert_checkpoint_key(checkpoint_key):
     return ".".join(f"_{part}" if part in PRIVATE_MODULE_NAMES else part for part in name_parts)
 
 
-def load_pretrained_policy(repo_id=PUSHT_KEYPOINTS_REPO):
+def load_pretrained_policy(repo_id=PUSHT_KEYPOINTS_REPO, revision=PUSHT_KEYPOINTS_REVISION):
     """HF 에서 설정·가중치를 받아 UNet 과 정규화기를 구성한다."""
     # 설정과 가중치 다운로드
-    with open(hf_hub_download(repo_id, "config.json")) as config_file:
+    with open(hf_hub_download(repo_id, "config.json", revision=revision)) as config_file:
         policy_config = json.load(config_file)
-    checkpoint = load_file(hf_hub_download(repo_id, "model.safetensors"))
-    LOGGER.info("사전학습 정책 다운로드: %s", repo_id)
+    checkpoint = load_file(hf_hub_download(repo_id, "model.safetensors", revision=revision))
+    LOGGER.info("사전학습 정책 다운로드: %s @ %s", repo_id, revision[:7])
 
     # UNet 구성 (관측 차원 = n_obs_steps × (agent_pos + keypoint))
     per_step_obs_dim = (policy_config["input_shapes"]["observation.state"][0]

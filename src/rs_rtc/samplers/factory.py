@@ -7,7 +7,7 @@ from rs_rtc.samplers.rs_rtc import RsRtcSampler
 from rs_rtc.samplers.rtc_vjp import RtcPaperSampler, RtcVjpSampler
 
 # 순전파만 쓰는 방법 (모든 backend) / 역전파가 필요한 방법 (cuda·cpu 만)
-FORWARD_SAMPLER_CLASSES = {"vanilla": DdimChunkSampler, "replacement": ReplacementSampler, "bid": BidSampler}
+FORWARD_SAMPLER_CLASSES = {"vanilla": DdimChunkSampler, "replacement": ReplacementSampler}
 GRADIENT_SAMPLER_CLASSES = {"rtc_vjp": RtcVjpSampler, "rtc_paper": RtcPaperSampler}
 
 
@@ -37,6 +37,11 @@ def build_sampler(method_config, policy, schedule, backend, device_index=0):
         return RsRtcSampler(denoiser, *sampler_arguments, method_config["eta"], method_config["guidance_strength"],
                             method_config["ess_threshold"], method_config["use_replacement"],
                             method_config.get("kalman_move", False), method_config.get("kalman_scale", 1.0))
+    if method_type == "bid":
+        execute_steps = method_config.get("execute_steps") or policy.n_action_steps
+        return BidSampler(denoiser, *sampler_arguments, method_config["eta"], policy.action_normalizer,
+                          policy.n_obs_steps - 1, execute_steps, method_config.get("beta", 0.5),
+                          method_config.get("num_mode", 3))
     if method_type in FORWARD_SAMPLER_CLASSES:
         return FORWARD_SAMPLER_CLASSES[method_type](denoiser, *sampler_arguments, method_config["eta"])
     raise ValueError(f"알 수 없는 방법 type: {method_type}")

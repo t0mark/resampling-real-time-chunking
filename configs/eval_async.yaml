@@ -24,6 +24,7 @@ delays: [0, 1, 2, 4, 7]
 #   cuda_graph: GPU 계산을 CUDA Graph 로 캡처해 재생 (rtc_paper, rs_rtc 만, 결과는 eager 와 bit 일치)
 #   execute_steps: cycle 당 실행 스텝 s (생략 시 정책 설정 8), delays: 이 방법만 쓸 지연 목록 (생략 시 위 delays)
 #   frozen_only: 일치 가중치를 실행 확정 구간에만 둠 (미실행 감쇠 구간 0, 생략 시 false)
+#   beta, num_mode: (bid) 후방 감쇠 β, 후방 필터 비율 N // num_mode (생략 시 0.5, 3). bid 는 frozen_only 를 쓰지 않음
 methods:
   # 순전파만 쓰는 방법 (NPU)
   naive_async:

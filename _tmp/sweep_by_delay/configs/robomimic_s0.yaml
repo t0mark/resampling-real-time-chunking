@@ -1,0 +1,53 @@
+# 지연별 설정 선택 (robomimic 검증 seed): RS-RTC 후보와 BID × 지연 5개를 성공률로 비교 (scripts/eval_async.py --task 로 과제 지정)
+# 본 실험·진단 seed (4300000~4300399) 와 겹치지 않는 검증 seed 사용
+
+# 과제 (square_ph | tool_hang_ph), DDIM step 수, 최대 step 은 체크포인트 평가 설정값
+task: square_ph
+num_inference_steps: 10
+
+episodes: 50
+seed_start: 4500000
+sampler_seed: 0
+# 실행 장치, NPU 장치 번호, 프로세스당 torch CPU 스레드
+backend: npu
+device_index: 0
+cpu_threads: 4
+# 결과 폴더 (results/metrics/{metrics_subdir}/, {task} 는 과제 이름으로 치환)
+metrics_subdir: ../../_tmp/sweep_by_delay/out/{task}/s0
+
+delays: [0, 1, 2, 4, 7]
+
+# 후보 (항목 설명은 eval_async.yaml)
+methods:
+  naive_async:
+    type: vanilla
+    particles: 1
+    eta: 0.0
+  rs_rtc_n64_frozen_l100:
+    type: rs_rtc
+    particles: 64
+    eta: 0.5
+    guidance_strength: 100.0
+    ess_threshold: 0.5
+    use_replacement: false
+    frozen_only: true
+  rs_rtc_n64_frozen_l1000:
+    type: rs_rtc
+    particles: 64
+    eta: 0.5
+    guidance_strength: 1000.0
+    ess_threshold: 0.5
+    use_replacement: false
+    frozen_only: true
+  rs_rtc_n64:
+    type: rs_rtc
+    particles: 64
+    eta: 0.5
+    guidance_strength: 1000.0
+    ess_threshold: 0.5
+    use_replacement: false
+  # BID 비교 기준 (같은 particle 수·η, 가중치 조건별)
+  bid_n64_eta05:
+    type: bid
+    particles: 64
+    eta: 0.5

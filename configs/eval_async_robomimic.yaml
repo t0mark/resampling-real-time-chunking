@@ -53,11 +53,6 @@ methods:
     kalman_move: true
     kalman_scale: 100.0
   # 확정 구간만 일치 가중치 (미실행 감쇠 구간 0)
-  bid_n64_eta05_frozen:
-    type: bid
-    particles: 64
-    eta: 0.5
-    frozen_only: true
   rs_rtc_n64_frozen:
     type: rs_rtc
     particles: 64

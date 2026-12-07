@@ -1,0 +1,36 @@
+# 다중 모드 과제 평가 방법 (임시). 항목 설명은 configs/eval_async.yaml
+num_inference_steps: 10
+seed_start: 4300000
+methods:
+  naive_async:
+    type: vanilla
+    particles: 1
+    eta: 0.0
+  naive_s100_eta1:
+    type: vanilla
+    particles: 1
+    eta: 1.0
+  bid_n64_eta05:
+    type: bid
+    particles: 64
+    eta: 0.5
+  bid_n64_eta05_frozen:
+    type: bid
+    particles: 64
+    eta: 0.5
+    frozen_only: true
+  rs_rtc_n64:
+    type: rs_rtc
+    particles: 64
+    eta: 0.5
+    guidance_strength: 1000.0
+    ess_threshold: 0.5
+    use_replacement: false
+  rs_rtc_n64_frozen_l1000:
+    type: rs_rtc
+    particles: 64
+    eta: 0.5
+    guidance_strength: 1000.0
+    ess_threshold: 0.5
+    use_replacement: false
+    frozen_only: true

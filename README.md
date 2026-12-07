@@ -56,7 +56,7 @@ rs_rtc/
 │   └── utils/          # logging.py: 콘솔·results/logs 동시 기록 로거
 ├── tests/              # test_ddim.py: diffusers DDIM 일치 확인 / test_samplers.py: 샘플러·실행기 단위 테스트
 ├── docker/gpu/         # GPU 평가용 Dockerfile, docker-compose.yml
-├── assets/             # (다운로드, git 제외) mujoco_menagerie Franka 모델
+├── assets/             # (다운로드, git 제외) mujoco_menagerie Franka 모델, robomimic 체크포인트·데이터셋
 ├── _tmp/               # 작업 기록 (AI agent 용)
 └── results/
     ├── compiled/       # NPU 컴파일 결과 (.rbln)
@@ -77,3 +77,14 @@ rs_rtc/
 - **렌더링:** `python3 scripts/eval_async.py --config configs/render.yaml --methods rs_rtc_n64 --render` → `python3 scripts/render/render_mujoco.py`
   - MuJoCo CPU 렌더링에 `mujoco`, `libosmesa6`, `imageio[ffmpeg]`이 필요하다.
   - Franka 모델은 `assets/franka_emika_panda/`에 둔다. mujoco_menagerie 저장소의 `franka_emika_panda` 폴더다.
+
+## git 제외 의존성
+
+`.gitignore`로 제외되어 새 환경에서 따로 준비해야 하는 파일이다.
+
+- `assets/franka_emika_panda/`: mujoco_menagerie 저장소의 Franka 모델 (렌더링용)
+- `assets/robomimic/`: Square·Tool Hang 체크포인트(`.ckpt`)와 데이터셋(`.hdf5`). `scripts/download_robomimic.sh`로 받는다
+- PushT 정책: 실행 시 HF `lerobot/diffusion_pusht_keypoints`에서 자동으로 받는다 (revision `58570fc` 고정)
+- `results/compiled/`(`*.rbln`): NPU 컴파일 결과. NPU 환경에서 처음 실행할 때 다시 생성된다
+- `*.csv`, `*.log`: 평가 결과와 로그. 필요한 수치는 `_tmp/` 문서에 정리되어 있다
+- `_tmp/` 안의 `*.ckpt`, `*.hdf5`, `*.rbln`, `official_logs/`: 다중 모드 과제·BID 실험용 체크포인트, 데이터셋, 공식 학습 로그

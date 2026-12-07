@@ -1,7 +1,7 @@
 """비동기 실행 평가 공통 요소: 방법 1개 × 지연 1개 조합의 에피소드 반복과 CSV 저장.
 
 비동기 실행 평가 (scripts/eval_async.py) 가 사용한다.
-결과: results/metrics/{설정 metrics_subdir, 기본 eval_async (PushT) / eval_async_{task}}/{방법}_d{지연}.csv (에피소드별)
+결과: results/metrics/{설정 metrics_subdir ({task} 는 과제 이름으로 치환), 기본 eval_async (PushT) / eval_async_{task}}/{방법}_d{지연}.csv
 
 렌더 기록 (render_dir 지정 시): {render_dir}/{방법}_d{지연}_ep{에피소드}.npz (영상은 scripts/render/ 에서 생성)
 npz 항목 (좌표는 PushT 작업 공간 0~512 px, T = 실행 스텝 수, M = chunk 전환 횟수, H = chunk 길이, N = 후보 수):
@@ -103,7 +103,7 @@ def evaluate_combination(method_name, chunk_generator, delay_steps, policy, conf
 
     # 요약
     default_subdir = DEFAULT_METRICS_SUBDIR if policy.name == PUSHT_POLICY_NAME else f"{DEFAULT_METRICS_SUBDIR}_{policy.name}"
-    metrics_dir = METRICS_ROOT / config.get("metrics_subdir", default_subdir)
+    metrics_dir = METRICS_ROOT / config.get("metrics_subdir", default_subdir).format(task=policy.name)
     save_episode_rows(episode_rows, method_name, delay_steps, metrics_dir)
     LOGGER.info("요약 [%s d=%d, %d 에피소드]: 성공률 %.1f %%, 평균 최대 보상 %.3f, 전환 변화량 %.2f px, "
                 "내부 변화량 %.2f px, 생성 p50 %.1f ms", method_name, delay_steps, episode_count,

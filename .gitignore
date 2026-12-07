@@ -1,6 +1,8 @@
 
 # logs
 results/logs/
+*.log
+*.csv
 
 # compiled NPU models
 results/compiled/
@@ -12,9 +14,14 @@ __pycache__/
 
 # egg-info
 *.egg-info/
-results/compiled/
-assets/
 
-_tmp/
-CLAUDE.md
-RESULT.md
+# 데이터셋·체크포인트·컴파일 결과 (대용량, 일부 root 전용 권한)
+assets/
+*.ckpt
+*.hdf5
+*.rbln
+_tmp/**/official_logs/
+
+# _tmp/
+# CLAUDE.md
+# RESULT.md
