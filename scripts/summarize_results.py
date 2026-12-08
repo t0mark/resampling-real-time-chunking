@@ -13,8 +13,8 @@ import math
 
 import pandas as pd
 
-from rs_rtc import RESULTS_DIR
-from rs_rtc.utils.logging import setup_logger
+from experiments import RESULTS_DIR
+from experiments.utils.logging import setup_logger
 
 EVAL_ASYNC_DIR = RESULTS_DIR / "metrics" / "eval_async"
 WILSON_Z = 1.96

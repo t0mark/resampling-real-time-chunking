@@ -10,64 +10,46 @@ num_inference_steps: 10
 episodes: 200
 seed_start: 4300000
 sampler_seed: 0
-# 기본 실행 장치, NPU 장치 번호, 프로세스당 torch CPU 스레드
-backend: npu
+# 기본 실행 장치, CUDA 장치 번호, 프로세스당 torch CPU 스레드
+backend: cuda
 device_index: 0
 cpu_threads: 4
 
 # 지연 d (제어 스텝, 0 = 동기 실행과 동일, 최대 7)
 delays: [0, 1, 2, 4, 7]
 
-# 방법 정의 (NPU, 순전파만 사용, 항목 설명은 eval_async.yaml)
+# 방법 정의 (type: vanilla | bid | rtc_paper | rs_rtc)
+#   backend: 이 방법의 실행 장치 (생략 시 위 backend)
+#   particles: 고정 batch (particle·후보 수)
+#   eta: DDIM 확률성 (0 = 결정적)
+#   guidance_weight: 가이던스 가중치 β (rtc_paper: 원 논문 공식 코드의 min(β, (1−τ)/τ·1/r²),
+#                    rs_rtc: 같은 β 를 resampling potential 세기로 환산)
+#   ess_threshold: (rs_rtc) ESS < ess_threshold × N 이면 resampling
+#   cuda_graph: GPU 계산을 CUDA Graph 로 캡처해 재생 (결과는 eager 와 bit 일치)
+#   beta, num_mode: (bid) 후방 감쇠 β, 후방 필터 비율 N // num_mode (생략 시 0.5, 3)
+#   delays: 이 방법만 쓸 지연 목록 (생략 시 위 delays)
 methods:
+  # 가이던스 없음
   naive_async:
     type: vanilla
     particles: 1
     eta: 0.0
-  naive_async_eta05:
-    type: vanilla
-    particles: 1
-    eta: 0.5
+  # BID: 후보 64 개 생성 후 선택
   bid_n64:
     type: bid
     particles: 64
     eta: 0.0
-  bid_n64_eta05:
-    type: bid
-    particles: 64
-    eta: 0.5
-  rs_rtc_n64:
+  # RTC: 역전파 가이던스
+  rtc_paper:
+    type: rtc_paper
+    eta: 0.0
+    guidance_weight: 5.0
+    cuda_graph: true
+  # RS-RTC (제안 방법): RTC 목적·세기 그대로, 역전파 대신 particle resampling
+  rs_rtc:
     type: rs_rtc
     particles: 64
     eta: 0.5
-    guidance_strength: 1000.0
+    guidance_weight: 5.0
     ess_threshold: 0.5
-    use_replacement: false
-  rs_rtc_kf_n64:
-    type: rs_rtc
-    particles: 64
-    eta: 0.5
-    guidance_strength: 1000.0
-    ess_threshold: 0.5
-    use_replacement: false
-    kalman_move: true
-    kalman_scale: 100.0
-  # 확정 구간만 일치 가중치 (미실행 감쇠 구간 0)
-  rs_rtc_n64_frozen:
-    type: rs_rtc
-    particles: 64
-    eta: 0.5
-    guidance_strength: 1000.0
-    ess_threshold: 0.5
-    use_replacement: false
-    frozen_only: true
-  rs_rtc_kf_n64_frozen:
-    type: rs_rtc
-    particles: 64
-    eta: 0.5
-    guidance_strength: 1000.0
-    ess_threshold: 0.5
-    use_replacement: false
-    kalman_move: true
-    kalman_scale: 100.0
-    frozen_only: true
+    cuda_graph: true

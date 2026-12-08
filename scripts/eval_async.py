@@ -1,17 +1,16 @@
-"""비동기 실행 평가: 방법 × 지연 d 조합을 지정한 backend (npu | cuda | cpu) 에서 평가한다.
+"""비동기 실행 평가: 방법 × 지연 d 조합을 지정한 backend (cuda | cpu) 에서 평가한다.
 
-backend 우선순위: --backend > 방법별 backend > 설정 전체 backend. RTC (역전파) 는 cuda·cpu 에서만 실행된다.
+backend 우선순위: --backend > 방법별 backend > 설정 전체 backend.
 결과: results/metrics/{설정 metrics_subdir, 기본 eval_async}/{방법}_d{지연}.csv (에피소드별), 로그 results/logs/eval_async_*.log
-실행 (rs_rtc/ 에서, NPU 는 컨테이너 airlab_hw_rtc, GPU 는 airlab_hw_rtc_gpu 내부):
+실행 (rs_rtc/ 에서, GPU 컨테이너 airlab_hw_rtc_gpu 내부):
     python3 scripts/eval_async.py                                                  # 설정의 모든 조합
-    python3 scripts/eval_async.py --methods rs_rtc_n64 --delays 4 --episodes 20 --device-index 3
-    python3 scripts/eval_async.py --methods rtc_paper rs_rtc_n64_gpu               # GPU 방법 (GPU 컨테이너)
+    python3 scripts/eval_async.py --methods rs_rtc --delays 4 --episodes 20 --device-index 3
     python3 scripts/eval_async.py --methods rtc_paper --backend cpu --episodes 1   # GPU 없이 동작 확인
-    python3 scripts/eval_async.py --config configs/render.yaml --methods rs_rtc_n64 --render  # 렌더 기록(npz) 저장
+    python3 scripts/eval_async.py --config configs/render.yaml --methods rs_rtc --render  # 렌더 기록(npz) 저장
 """
 import os
 
-# OpenMP·OpenBLAS 스레드 풀 크기 제한 (numpy·torch·rebel import 전에 설정해야 적용됨, 외부 지정값 우선)
+# OpenMP·OpenBLAS 스레드 풀 크기 제한 (numpy·torch import 전에 설정해야 적용됨, 외부 지정값 우선)
 os.environ.setdefault("OMP_NUM_THREADS", "4")
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "4")
 
@@ -20,12 +19,13 @@ import argparse
 import torch
 import yaml
 
-from rs_rtc import PROJECT_ROOT
-from rs_rtc.backends import BACKENDS
-from rs_rtc.evaluation import RENDER_DIR, evaluate_combination, load_task_policy
-from rs_rtc.samplers.ddim import DdimSchedule
-from rs_rtc.samplers.factory import build_sampler
-from rs_rtc.utils.logging import setup_logger
+from rs_rtc.ddim import DdimSchedule
+
+from experiments import PROJECT_ROOT
+from experiments.denoiser import BACKENDS
+from experiments.evaluation import RENDER_DIR, evaluate_combination, load_task_policy
+from experiments.factory import build_sampler
+from experiments.utils.logging import setup_logger
 
 LOGGER = setup_logger("rs_rtc", "eval_async")
 
@@ -38,7 +38,7 @@ def parse_arguments():
     parser.add_argument("--delays", type=int, nargs="+", default=None, help="지연 목록 대체")
     parser.add_argument("--episodes", type=int, default=None, help="에피소드 수 대체")
     parser.add_argument("--backend", choices=BACKENDS, default=None, help="모든 방법의 실행 장치 대체")
-    parser.add_argument("--device-index", type=int, default=None, help="NPU·CUDA 장치 번호 대체")
+    parser.add_argument("--device-index", type=int, default=None, help="CUDA 장치 번호 대체")
     parser.add_argument("--cpu-threads", type=int, default=None, help="torch CPU 스레드 수 대체")
     parser.add_argument("--render", action="store_true", help="에피소드별 궤적과 chunk 계획·후보 경로를 results/render/ 에 npz 로 저장")
     return parser.parse_args()
@@ -93,8 +93,7 @@ def main():
         method_delays = default_delays if arguments.delays is not None else method_config.get("delays", default_delays)
         for delay_steps in method_delays:
             evaluate_combination(method_name, chunk_generator, delay_steps, policy, config, episode_count,
-                                 render_dir, method_config.get("execute_steps"),
-                                 method_config.get("frozen_only", False))
+                                 render_dir)
 
 
 if __name__ == "__main__":

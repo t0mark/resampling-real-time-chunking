@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "rs_rtc"
 version = "0.1.0"
-description = "Resampling-based Real-Time Chunking for inference-only static-graph NPUs"
+description = "Resampling-based Real-Time Chunking (backprop-free inpainting guidance)"
 requires-python = ">=3.10"
 dependencies = [
     "torch",
@@ -18,5 +18,7 @@ dependencies = [
     "mujoco",
 ]
 
+# src/rs_rtc: 제안 방법, experiments: 실험 환경 (정책·환경·비교군·평가)
 [tool.setuptools.packages.find]
-where = ["src"]
+where = ["src", "."]
+include = ["rs_rtc*", "experiments*"]

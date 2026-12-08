@@ -1,5 +1,4 @@
-from pathlib import Path
-
-# 프로젝트 루트(rs_rtc/)와 결과 폴더 경로
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
-RESULTS_DIR = PROJECT_ROOT / "results"
+"""RS-RTC: 역전파 없이 particle resampling 으로 하는 Real-Time Chunking (제안 방법)."""
+from rs_rtc.ddim import DdimChunkSampler, DdimSchedule
+from rs_rtc.inpainting import InpaintingTarget, build_prefix_weights, weighted_inpainting_cost
+from rs_rtc.sampler import RsRtcSampler, systematic_resample
