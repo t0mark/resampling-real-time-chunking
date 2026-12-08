@@ -1,7 +1,7 @@
 """Transport (두 팔) 환경 (임시): RobomimicEnvironment 상속, 행동 [20] → [14] (팔마다 위치 3 + 회전 6D 6 + 그리퍼 1 → 축-각)."""
 import numpy as np
 
-from rs_rtc.envs.robomimic_env import RobomimicEnvironment, policy_action_to_env_action
+from experiments.envs.robomimic import RobomimicEnvironment, policy_action_to_env_action
 
 
 class TransportEnvironment(RobomimicEnvironment):

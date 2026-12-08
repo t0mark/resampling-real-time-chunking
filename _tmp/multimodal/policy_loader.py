@@ -5,9 +5,9 @@ from pathlib import Path
 import dill
 import torch
 
-from rs_rtc.policies.diffusion_unet import DiffusionUnet1D
-from rs_rtc.policies.pretrained_robomimic import (CHECKPOINT_UNET_PREFIX, CLIP_SAMPLE_RANGE, LinearNormalizer,
-                                                  RobomimicDiffusionPolicy, convert_checkpoint_key)
+from experiments.policies.diffusion_unet import DiffusionUnet1D
+from experiments.policies.pretrained_robomimic import (CHECKPOINT_UNET_PREFIX, CLIP_SAMPLE_RANGE, LinearNormalizer,
+                                                       RobomimicDiffusionPolicy, convert_checkpoint_key)
 
 LOGGER = logging.getLogger("rs_rtc.policies")
 ASSET_DIR = Path(__file__).resolve().parent / "assets"

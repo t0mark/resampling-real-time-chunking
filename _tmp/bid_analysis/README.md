@@ -5,7 +5,7 @@
 | 단계 | 내용 | 상태 | 문서 |
 |---|---|---|---|
 | 1 | 논문 및 기초 개념 정립 | 완료 (2026-12-07 세션) | `01_concepts.md`, `02_paper_review.md` |
-| 2 | BID 문제점 분석 | 진행 중. §3-1 저자 코드 대조 완료 | `03_bid_problems.md`, `04_code_comparison.md` |
+| 2 | BID 문제점 분석 | 6개 과제 오프라인 분석 완료 | `03_bid_problems.md`, `04_code_comparison.md`, `05_problem_analysis.md` |
 | 3 | 해결 방법 고려 (비용 함수 재선택 포함) | 미착수 | |
 | 4 | 실험 | 미착수 | |
 
@@ -15,6 +15,8 @@
 - `02_paper_review.md`: BID 원 논문 정독(§1), RTC 논문의 BID 변형·그림 5 수치·지연 비교(§2)
 - `03_bid_problems.md`: 문제점 가설 P1~P5, 관련 기존 결과, 검증 계획, 다음 단계 질문
 - `04_code_comparison.md`: 저자 공식 코드(`reference/bid_diffusion/`) vs 저자 이식본 vs 우리 BID 대조, negative 항 index 버그, index 0 가중치 문제, 워크스페이스 BID 수정과 재평가 결과(§4)
+- `05_problem_analysis.md`: BID 문제점 6개의 과제별 판정 (fresh 후보 기반 반응성 지표, 6개 과제)
+- `diag/`: 후보 수집·선택 규칙·분석·과제 간 요약 스크립트, GPU 컨테이너 환경 구성 (`setup_env.sh`), 결과 `diag/out/{task}/analysis/`, `diag/out/cross_task.txt`
 - `assets/rtc_fig5/`: RTC 그림 5 이미지와 벡터 좌표 추출 스크립트
 
 ## 이 세션의 핵심 결론

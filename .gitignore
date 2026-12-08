@@ -1,27 +1,23 @@
+# Python 캐시·빌드·테스트
+__pycache__/
+*.py[co]
+*.egg-info/
+.pytest_cache/
 
-# logs
+# 실행 로그
 results/logs/
 *.log
+
+# 결과 CSV
 *.csv
 
-# compiled NPU models
-results/compiled/
-
-# Python cache
-__pycache__/
-*.pyc
-*.pyo
-
-# egg-info
-*.egg-info/
-
-# 데이터셋·체크포인트·컴파일 결과 (대용량, 일부 root 전용 권한)
+# 데이터셋·체크포인트 (대용량, 다운로드)
 assets/
 *.ckpt
 *.hdf5
-*.rbln
-_tmp/**/official_logs/
 
-# _tmp/
-# CLAUDE.md
-# RESULT.md
+# 임시 폴더
+_tmp/
+reference/
+
+CLAUDE.md

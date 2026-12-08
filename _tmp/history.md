@@ -251,3 +251,114 @@
 - 결과: 75 개별 비교 중 |t|≥2 는 7개, 방향 혼재 (우연 기대 ~4개). 새 BID ≈ naive (합산 |t|≤1.7)
   - 합산 성공률 |t|≥2: 새−옛 BID d2 +5.8%p (t 2.8), 새−RS 기존 가중치 d0 +4.3%p (2.2), d2 +5.0%p (2.5)
   - Tool Hang d4 에서 새 BID 가 낮음 (naive 대비 −9%p t −2.1, RS 확정 λ1000 대비 −10.5%p t −2.4)
+
+## 2026-12-07 BID 문제점 분석 (P1·P2·P4) 시작 (_tmp/bid_analysis/diag/)
+- 서버: GPU (H200), 컨테이너 airlab_hw_rtc_gpu, 사용자 지정 GPU 1·2·3. robomimic 은 이 컨테이너에 환경 없음 → Tool Hang 수집은 NPU 서버에서 run_collect.sh 로 실행 필요
+- 방법: naive 폐루프 주행 (드라이버 = 후보 0 번) 중 chunk 마다 후보 64 (η 0.5), 같은 초기 노이즈의 RS-RTC 2종 (soft, 확정만, λ1000), 생성 중 d 스텝 실행 직후 최신 관측으로 만든 fresh 후보 64 를 저장
+  - fresh 관측은 이전 chunk 실행으로 정해지므로 선택 규칙과 독립 → 반응성 지표 react = 실행 구간과 fresh 분포의 k-NN 거리
+- 파일: collect_candidates.py, run_collect.sh, selection_rules.py, analyze.py, .gitignore (out/**/*.npz 제외), 결과 out/{task}/
+- 진단 seed: PushT 300000~, robomimic 4700000~ (본 실험·검증 seed 와 분리)
+- 스모크 (d2, 1 ep): resampling 0 회 chunk 18 개에서 RS-RTC 선택 = 후보 중 하나 (차이 2e-4), 1 개는 cost 동점 (1e-7 차) 으로 다른 후보
+- PushT 수집 시작 14:21 (d 0,1,2,4,7 × 100 ep, shard 2, GPU 1·2·3)
+- PushT 수집 완료 14:41 (10 프로세스 오류 없음, d 별 chunk 2368/2327/2515/2631/3109)
+- analyze.py 대각 제외 버그 (0×inf = NaN) 수정 후 분석. 결과 _tmp/bid_analysis/05_problem_analysis.md, out/pusht/analysis/
+  - 반응성 손실 대부분은 지연 자체 (후보 중 최선도 naive→하한 차이의 15~30% 만 줄임)
+  - P1: d ≥ 1 기각 (soft·미실행 항·RS 가 react 개선, 낡은 사분위에서도 개선), d = 0 지지 (soft +.0022 t 13, rs_soft +.0033, 낡을수록 증가)
+  - P4: 미실행 겹침 cost ↔ react 후보 내 Spearman .37~.56 (일치), 과거 index 0 은 .03~.09 (무관)
+  - P2: PushT 다봉 chunk 1~3% → 판단 보류
+  - 수정 방향: cost 에서 index 0 … o−1 제외, 가이던스 강도를 d 에 연동 (d = 0 약하게/끔), 미실행 항 유지, 다수결 항 불채택
+
+## 2026-12-07 BID 문제점 분석 과제 확장 (5개 과제 추가)
+- 사용자 지시: 과제를 추가해 BID 문제점 분석. 리샘플링 조건·수정 방향은 정하지 않음 (범위 밖으로 넘어간 관측 가능 지표 추가는 되돌림)
+- GPU 컨테이너에 conda 환경 /opt/conda/envs/rs_mm (python 3.10) 구성: _tmp/bid_analysis/diag/setup_env.sh (NPU venv_robosuite12 와 같은 조합, Dockerfile 미반영)
+  - 추가 해결: gym 0.21 은 pip<24.1 필요, robosuite 포크 'from collections import Iterable' 패치, gym-pusht·huggingface-hub·safetensors·matplotlib 추가
+- 자산 다운로드: assets/robomimic (scripts/download_robomimic.sh), _tmp/multimodal/assets (download.sh + transport 데이터셋 압축 해제, kitchen Mapping 패치), _tmp/multimodal/.gitignore 추가
+- 수집: Square, Tool Hang, Block Pushing (d 0~3), Kitchen, Transport × 100 ep, GPU 1·2·3, 15:07~16:30, 오류·불안정 0
+- 분석 추가: 상황별 (낡음, 퍼짐, 맞는 후보 희소성, 진행 위치, 그리퍼 충돌), cross_task.py → out/cross_task.txt
+- 결과 (05_problem_analysis.md 갱신, 이전 PushT 기반 '수정 방향' 절은 삭제)
+  - 문제 1 (지연 미고려) 6개 과제 공통 확인: author_bid 의 exec_err 개선이 실행 구간만 맞춤보다 작음
+  - 문제 2 (고르기만) 확인: rs_soft exec_err −75~−79% vs argmin −52~−56% (robomimic d4). 단 반응성 손해도 증폭
+  - 문제 3: 다수결 항은 robomimic d ≤ 2 에서 react 개선 (−14~−38%), PushT 는 d ≥ 2 효과 없음
+  - 문제 4 (오래된 기준): d = 0 6개 과제 모두 해로움. d ≥ 1 은 robomimic 계열에서 해로움 (Transport d1 +96%, d4 +12%), PushT·Block·Kitchen 은 이득. 손해는 낡은 chunk·그리퍼 충돌 chunk (2~6%) 에 집중
+  - 문제 5: robomimic 에서 미실행 겹침 항이 손해의 큰 몫
+  - 문제 6: robomimic 다봉 chunk 8~22%, 모드 변경 chunk 에서 soft 55~82%·unexecuted 79~90% 가 옛 모드 선택 (naive 18~28%)
+
+## 2026-12-07 목적 함수 변형 오프라인 비교 (_tmp/bid_analysis/diag/offline_objective.py)
+- 기존 수집 데이터 (6 과제) 재사용. 후보 64 개 위 선택 확률로 지표 기대값을 정확히 계산 (naive = 균등)
+- 변형: soft_argmin (현재), soft_ess50, exec_argmin, exec_lam100/1000, exec_sigma, exec_ess50/20, author_bid
+- 결과: out/objective_summary.txt, out/{task}/analysis/objective.csv
+  - 미실행 구간 제거 (soft_argmin → exec_argmin): exec_err 거의 같음, robomimic react 손해 약 절반 (Tool Hang d1 +56 → +24 %, Transport d1 +94 → +39 %), d=0 손해 사라짐. jump 개선은 10~40 % 줄어듦
+  - argmin → 가중 샘플링: robomimic 에서 exec_lam1000 은 exec_err 거의 유지 (Tool Hang d1 −59 %) 하면서 react 손해 +24 → +8 %. 단 PushT·Kitchen 에서는 λ1000 이 약함 (ESS 0.8~0.96) → 고정 λ 는 과제 간 이식 안 됨
+  - ESS 맞춤: exec_ess50 은 모든 과제·지연에서 react 손해 거의 없음 (최대 +6 %), exec_err 개선은 argmin 의 약 절반
+  - 그리퍼 충돌 chunk: 모든 변형에서 손해 남음 (exec_ess50 +8~+43 %). 오래된 후보에 정보가 없는 경우라 목적 함수로는 줄일 수만 있음
+
+## 2026-12-07 목적 함수 변형 폐루프 검증 (_tmp/bid_analysis/closed_loop/, src 미수정)
+- samplers.py: RsRtcVariantSampler (RsRtcSampler 상속) — 비용 구간 soft/executed, λ 고정/ESS 맞춤 (step 마다 이분 탐색, 선형 증가), 마지막 argmin/가중 샘플링
+- methods.yaml: naive, rs_soft (d 0,1,2,4), rs_exec_argmin, rs_exec_lam1000, rs_exec_ess50, rs_exec_ess20 (d 1,2,4). N=64, η=0.5
+- run_eval.py (AsyncChunkExecutor, 샘플러 난수 = env seed 로 방법 간 짝짓기), run_all.sh (작업 480 개, xargs 동시 60), analyze.py (paired t, naive·rs_soft 대비)
+- 과제 PushT (seed 200000~), Tool Hang, Transport (seed 4500000~) × 200 ep, GPU 1·2·3, 컨테이너 airlab_hw_rtc_gpu 에서 18:06 시작
+- 스모크 테스트 3 과제 통과. 에피소드당 PushT 17 s, Tool Hang 52 s, Transport 43 s (동시 60) → 예상 2~3 h
+- 완료 20:12 (480 작업 모두 종료코드 0, 각 조합 200 ep). 결과: closed_loop/out/summary.txt, summary.csv (analyze.py 는 scipy 가 있는 rs_mm python 으로 실행)
+  - Tool Hang: rs_soft 가 naive 대비 성공률 하락 (d0 −11.5, d1 −9, d4 −11.5 %p, t ≈ −2.1~−2.7). rs_exec_lam1000 (실행 구간 + 가중 샘플링) 은 naive 수준 회복 (+1.5/+7.5/+1.5), rs_soft 대비 +10.5~+13 %p (t 2.5~3.1), exec_err 는 rs_soft 와 같음, jump 개선 약간 작음
+  - rs_exec_argmin 은 Tool Hang d1 −8.5, d4 −7.5 %p → argmin 자체도 robomimic 에서 해로움 (오프라인 결과와 일치)
+  - ESS 맞춤 (ess50/20): exec_err 개선이 절반 이하로 약해지고 성공률 이득 없음 (Tool Hang ess20 d2·d4 −8 %p)
+  - PushT·Transport: 성공률 차이 대부분 잡음 수준 (±3.3 %p 표준오차). exec_argmin d4 만 +8.5 (t 1.9), +7.5 (t 2.4)
+  - 비교 약 45 회라 |t| ≈ 2 는 경계 수준
+
+## 2026-12-08 RTC 목적 그대로 + 수단만 리샘플링 (closed_loop 추가)
+- 사용자 지적: 목적함수를 바꾸기 전에 RTC 와 같은 목적에서 수단 (역전파 → 리샘플링) 만 바꾼 기준선부터 봐야 함
+- 기존 rs_soft 는 W (soft mask) 는 RTC 와 같지만 강도 (λ1000 선형) 와 마지막 argmin 이 달라 수단만 바꾼 비교가 아니었음
+- samplers.py: rtc_guidance_weight 옵션 — RTC 가이던스 가중치를 likelihood −(κ/2)ΣW‖Y−x̂‖² 로 보고 λ_k = κ_k ΣW / 2, κ_k = min(1/r², βτ/(1−τ)), β=5
+  - 환산 λ (PushT 스케줄): 초반 1~5, 마지막 step 280~570 (λ1000 선형보다 훨씬 약함)
+- methods.yaml: rs_rtc_faithful (soft, RTC 환산 강도, 가중 샘플링, N=64, η=0.5), rtc_paper (실제 RTC, β=5, η=0, CUDA Graph), d 0,1,2,4
+- 스모크: rtc_paper 의 robomimic exec_err 가 naive 수준 (Tool Hang 0.066, Transport 0.156, 1 ep) — robomimic 에서 RTC 는 이번이 처음, 전체 결과로 확인
+- 전체 실행 (작업 192 개, GPU 1·2·3, 동시 60) 08:52 시작, 로그 out/run_all_rtc.log
+- 09:08 중단 후 재시작 (사용자 지시: CUDA Graph 켜기). run_eval.py 에 cuda_graph 옵션 전달, rs_rtc_faithful 에 cuda_graph: true
+  - 중단 시 xargs 가 남아 새 작업을 띄우고 있었음 → xargs 종료 후 정리 (pkill -f 가 자기 bash -c 도 죽이는 점 주의)
+  - 검증: PushT d1 s0 25 ep 를 eager 결과와 비교 → 모든 지표 차이 0. 생성 p50 733 ms (60 병렬 eager) → 47 ms
+  - 단독 프로파일 (Tool Hang 1 ep 20.5 s): robosuite 물리 13.8 s (67 %, 제어 1 스텝당 물리 25 회 + OSC), chunk 생성 5.4 s (26 %)
+  - 재시작 후 60 병렬 에피소드 시간: faithful PushT 15 s, Tool Hang 40 s, Transport 40 s / rtc_paper (batch 1 역전파) 28, 76, 74 s
+  - 09:12 재시작, 로그 out/run_all_rtc.log
+- 완료 10:10 (재시작 후 168 작업 모두 종료코드 0, 조합당 200 ep). out/summary.txt 갱신
+  - rtc_paper: 성공률 naive 와 차이 없음 (|t| ≤ 1.7). 일관성 개선 약함 (exec_err Tool Hang −12~−17 %, Transport −16~−18 %, PushT −6~−12 %)
+  - rs_rtc_faithful: 성공률 naive 와 차이 없음 (모든 과제·지연 |t| ≤ 1.1), exec_err Tool Hang −72~−79 %, Transport −64~−69 %, jump 개선은 rs_soft 에 근접
+  - rs_soft 대비 faithful: Tool Hang +7~+12 %p → rs_soft 의 손해는 RTC 목적 (미실행 감쇠 구간 포함) 이 아니라 λ1000 선형 강도 + argmin 에서 옴
+  - 이전 결론 '미실행 구간이 손해 원인' 은 강도·선택 방식과 섞여 있었음 (사용자 지적대로 기준선 먼저가 맞았음)
+
+## 2026-12-08 src RS-RTC 에 'RTC 를 리샘플링으로 그대로 옮긴 방법' 반영 (사용자 결정)
+- 결론 근거는 성공률만 사용 (일관성·jump·반응성 지표는 검증 안 된 지표라 해석에서 제외, 사용자 지적)
+- src/rs_rtc/samplers/rs_rtc.py: rtc_guidance_weight (RTC 가중치 β → λ_k = κ_k ΣW/2), final_selection (argmin | sample) 추가. 기본값은 기존 동작 그대로
+  - potential_scale(step_index, target) 로 시그니처 변경 (Kalman move 도 같은 step 세기 사용)
+- src/rs_rtc/samplers/factory.py: 두 옵션 전달
+- configs/eval_async.yaml, eval_async_robomimic.yaml: rs_rtc_n64_rtc_weight 추가 (β=5, sample, N=64, η=0.5), 옵션 주석 추가
+- 검증: pytest 6 passed. _tmp/bid_analysis/closed_loop/check/compare_src_sampler.py — PushT 정책, 20 경우 × 2 설정 (새 방법 / 기본 λ1000 argmin) 에서 실험용 샘플러와 출력 bit 일치 (불일치 0)
+
+## 2026-12-08 구조 정리: 제안 방법만 src/rs_rtc, 실험 환경은 experiments/, NPU 제거 (사용자 지시)
+- src/rs_rtc: ddim.py (DDIM 스케줄 + 기본 chunk 샘플러), inpainting.py (목표·soft mask·cost), sampler.py (RS-RTC)
+  - 노이즈 예측기 호출을 denoiser(x_t, timesteps[B], cond) 로 변경 (시간 사인 특징은 experiments/denoiser.py 에서 계산), time_embed_dim 인자 제거
+- experiments/: policies/, envs/ (pusht, robomimic), baselines/ (rtc, bid, replacement), executor.py, denoiser.py, factory.py, evaluation.py, utils/
+- NPU 제거: npu/compile.py, NpuDenoiserRuntime, scripts/bench_latency.py, configs/bench_latency.yaml 삭제. configs backend npu → cuda, eval_sync 는 cuda|cpu
+- docker/gpu/ → docker/ (compose 마운트 경로 ../.. → ..), pyproject 에 experiments 패키지 포함 (컨테이너 pip install -e . 재설치)
+- .gitignore 정리 (NPU 항목 제거, .pytest_cache 추가, 죽은 주석 제거), README 폴더 구조·실행 방법 갱신 (연구 내용 절의 NPU 서술은 그대로)
+- 검증: pytest 6 passed. 리팩터링 전후 eval_async 비교 (_tmp/refactor_check/): PushT 11 방법 × 3 ep, Tool Hang 4 방법 × 1 ep → 모든 지표 차이 0. eval_sync cuda 2 ep, summarize_results 동작 확인
+- 깨진 것: _tmp 의 옛 import 경로 사용 스크립트 (closed_loop, diag, multimodal 등) — _tmp 정리 때 처리
+
+## 2026-12-08 _tmp 정리 (사용자 지시)
+- 삭제 항목별 목적·결론·결과 위치를 _tmp/archive.md 에 기록한 뒤 삭제 (끝난 실험 11 개, 결과 백업 csv 3 개, 일회성 스크립트, bid_analysis 로그·확인용 출력, multimodal 의 NPU 서버 전용 실행 스크립트)
+- 남김: history.md, archive.md, bid_analysis/ (문서, diag/, closed_loop/), multimodal/ (로더, run_eval.py, 자산)
+- 남은 코드 import 를 새 구조 (rs_rtc.ddim/inpainting/sampler, experiments.*) 로 수정, 실행은 rs_rtc/ 에서 PYTHONPATH=src:. (rs_mm python 에는 패키지 미설치)
+- 스모크 (GPU 1, 1 ep): closed_loop pusht·transport, diag 후보 수집 pusht, multimodal kitchen 모두 정상, 출력은 삭제
+
+## 2026-12-08 설정·코드·결과 정리: 방법 4 개만 유지 (사용자 지시)
+- 남긴 방법: naive_async (가이던스 없음), bid_n64 (BID, 논문 표·그림이 쓰는 η=0), rtc_paper (RTC 역전파), rs_rtc (제안 방법, 이전 이름 rs_rtc_n64_rtc_weight)
+- 설정: sweep_lambda/beta/by_delay*, eval_sync*.yaml 삭제. eval_async.yaml, eval_async_robomimic.yaml (rtc_paper 추가), render.yaml 을 4 방법 기준으로 재작성
+- 코드 삭제: scripts/eval_sync.py, baselines/replacement.py, RTC 예전 이식 (rtc_vjp, RtcPaperSampler 하나로 합침, eager 도 그래프와 같은 함수 사용),
+  RS-RTC 의 λ 선형·argmin·Kalman move·확정 구간 치환 (RsRtcSampler(denoiser, schedule, H, Da, η, β, ess_threshold)), 실행기 execute_steps·frozen_only, 노이즈 예측기 임의 batch
+- 결과 삭제: eval_async 의 bid_n64_eta05·rs_rtc_kf_n64·rs_rtc_n64_gpu·rtc_vjp, robomimic 결과 중 naive_async·bid_n64 외, metrics/render·smoke_executed_prefix, eval_sync*, summary_main·main_npu500·rs_rtc_gpu_npu, render naive npz, results/logs
+  - 남긴 결과는 docs/make_figures.py·make_tables.py 가 읽는 파일 (rs_rtc_n64·per_step·bench_latency·λ/β 선택 실험·렌더 npz·mujoco 영상 포함)
+- 검증: pytest 6 passed. 폐루프 검증 결과 (closed_loop/out, 샘플러 난수 = env seed) 와 에피소드 단위 비교 → PushT 5 ep, Tool Hang 2 ep × (naive, rtc_paper, rs_rtc) 모든 지표 동일. BID 1 ep 동작 확인
+  - (다른 세션의 _tmp 정리로 _tmp/refactor_check 기준 결과가 지워져 폐루프 결과를 기준으로 사용)
+- 깨진 것: _tmp/bid_analysis/closed_loop/samplers.py (RsRtcSampler 옛 인자로 상속)
+- tests/ → _tmp/tests/ (사용자 지시). 실행: python3 -m pytest _tmp/tests (6 passed)
+- rs_rtc.egg-info, .pytest_cache, __pycache__ 삭제. egg-info 를 지워도 편집 설치 import 유지 확인 (pip PEP 660 설치 정보는 site-packages 쪽)
+- 2026-12-08 README 갱신: NPU 서술·옛 방법 설명(λ 선형, argmin)·미검증 지표·RESULT.md 링크 제거, 현재 RS-RTC(RTC 목표·세기 + resampling)·4개 방법·성공률 지표·robomimic 실행법·테스트 명령 반영. docker-compose 주석의 rs_rtc_n64 → rs_rtc
